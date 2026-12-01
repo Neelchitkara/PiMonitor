@@ -1,4 +1,5 @@
 import threading
+import time
 import cv2
 import numpy as np
 from datetime import datetime, timezone
@@ -25,10 +26,19 @@ def prepare_frame(jpeg_bytes):
     return colour_frame, blurred_frame
 
 class MotionDetector:
-    def __init__(self, minimum_area=1500, pixel_threshold=25):
+    def __init__(
+        self,
+        minimum_area=1500,
+        pixel_threshold=25,
+        event_cooldown_seconds=5,
+        on_motion_started=None,
+    ):
         self.minimum_area = minimum_area
         self.pixel_threshold = pixel_threshold
+        self.event_cooldown_seconds = event_cooldown_seconds
+        self.on_motion_started = on_motion_started
         self.previous_frame = None
+        self.last_event_time = None
 
         self.status_lock = threading.Lock()
         self.motion_detected = False
@@ -77,14 +87,33 @@ class MotionDetector:
             motion_regions.append(
                 cv2.boundingRect(contour)
             )
+        motion_detected = len(motion_regions) > 0
+
         with self.status_lock:
-            self.motion_detected = len(motion_regions) > 0
+            was_motion_detected = self.motion_detected
+            self.motion_detected = motion_detected
             self.region_count = len(motion_regions)
 
             if self.motion_detected:
                 self.last_motion_at = datetime.now(
                     timezone.utc
                 ).isoformat()
+
+        event_time = time.monotonic()
+        cooldown_finished = (
+            self.last_event_time is None
+            or event_time - self.last_event_time
+            >= self.event_cooldown_seconds
+        )
+
+        if (
+            motion_detected
+            and not was_motion_detected
+            and cooldown_finished
+            and self.on_motion_started is not None
+        ):
+            self.last_event_time = event_time
+            self.on_motion_started(len(motion_regions))
 
         self.previous_frame = current_frame
 

@@ -67,6 +67,76 @@
 
         </section>
 
+        <section class="history-panel">
+            <div class="section-heading">
+                <div>
+                    <h2>Historical Insights</h2>
+                    <p>Metrics stored locally in SQLite and summarized with SQL.</p>
+                </div>
+
+                <label for="history-window">
+                    Time window
+                    <select id="history-window">
+                        <option value="15">Last 15 minutes</option>
+                        <option value="60" selected>Last hour</option>
+                        <option value="360">Last 6 hours</option>
+                        <option value="1440">Last 24 hours</option>
+                    </select>
+                </label>
+            </div>
+
+            <div class="summary-grid">
+                <div class="summary-card">
+                    <span>Samples</span>
+                    <strong id="sample-count">--</strong>
+                </div>
+                <div class="summary-card">
+                    <span>Average Temperature</span>
+                    <strong><span id="average-temperature">--</span> °C</strong>
+                </div>
+                <div class="summary-card">
+                    <span>Maximum Temperature</span>
+                    <strong><span id="maximum-temperature">--</span> °C</strong>
+                </div>
+                <div class="summary-card">
+                    <span>Average CPU Usage</span>
+                    <strong><span id="average-cpu">--</span>%</strong>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>CPU Temperature History</h3>
+                <canvas
+                    id="temperature-chart"
+                    width="900"
+                    height="260"
+                    aria-label="CPU temperature history chart"
+                ></canvas>
+                <p id="chart-message" class="empty-message">
+                    Collecting the first historical samples...
+                </p>
+            </div>
+
+            <div class="events-card">
+                <h3>Recent Motion Events</h3>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Detected</th>
+                                <th>Motion regions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="motion-events">
+                            <tr>
+                                <td colspan="2">No motion events recorded yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
         <section class="camera-panel">
             <h2>Live Camera</h2>
 
@@ -84,8 +154,7 @@
 
 async function updateMetrics() {
 
-    const response = await fetch("/api/metrics");
-    const metrics = await response.json();
+    const metrics = await fetchJson("/api/metrics");
 
     document.getElementById("temperature").textContent =
         metrics.temperature.toFixed(1);
@@ -106,9 +175,157 @@ async function updateMetrics() {
     status.className = "status " + metrics.state.toLowerCase();
 }
 
-updateMetrics();
+async function fetchJson(url) {
+    const response = await fetch(url);
 
-setInterval(updateMetrics, 1000);
+    if (!response.ok) {
+        throw new Error(`Request failed with status ${response.status}`);
+    }
+
+    return response.json();
+}
+
+function displayNumber(value, digits = 1) {
+    return value === null || value === undefined
+        ? "--"
+        : Number(value).toFixed(digits);
+}
+
+function drawTemperatureChart(metrics) {
+    const canvas = document.getElementById("temperature-chart");
+    const message = document.getElementById("chart-message");
+    const context = canvas.getContext("2d");
+    const width = canvas.width;
+    const height = canvas.height;
+    const padding = { top: 20, right: 25, bottom: 40, left: 55 };
+
+    context.clearRect(0, 0, width, height);
+
+    if (metrics.length < 2) {
+        message.hidden = false;
+        return;
+    }
+
+    message.hidden = true;
+
+    const temperatures = metrics.map(metric => metric.cpu_temperature);
+    const rawMinimum = Math.min(...temperatures);
+    const rawMaximum = Math.max(...temperatures);
+    const spread = Math.max(rawMaximum - rawMinimum, 2);
+    const minimum = rawMinimum - spread * 0.15;
+    const maximum = rawMaximum + spread * 0.15;
+    const chartWidth = width - padding.left - padding.right;
+    const chartHeight = height - padding.top - padding.bottom;
+
+    context.font = "12px Arial";
+    context.strokeStyle = "#374151";
+    context.fillStyle = "#9ca3af";
+    context.lineWidth = 1;
+
+    for (let line = 0; line <= 4; line += 1) {
+        const ratio = line / 4;
+        const y = padding.top + ratio * chartHeight;
+        const value = maximum - ratio * (maximum - minimum);
+
+        context.beginPath();
+        context.moveTo(padding.left, y);
+        context.lineTo(width - padding.right, y);
+        context.stroke();
+        context.fillText(`${value.toFixed(1)} °C`, 4, y + 4);
+    }
+
+    context.strokeStyle = "#38bdf8";
+    context.lineWidth = 3;
+    context.beginPath();
+
+    metrics.forEach((metric, index) => {
+        const x = padding.left + (index / (metrics.length - 1)) * chartWidth;
+        const temperatureRatio =
+            (metric.cpu_temperature - minimum) / (maximum - minimum);
+        const y = padding.top + (1 - temperatureRatio) * chartHeight;
+
+        if (index === 0) {
+            context.moveTo(x, y);
+        } else {
+            context.lineTo(x, y);
+        }
+    });
+
+    context.stroke();
+
+    const firstTime = new Date(metrics[0].recorded_at).toLocaleTimeString();
+    const lastTime = new Date(
+        metrics[metrics.length - 1].recorded_at
+    ).toLocaleTimeString();
+
+    context.fillStyle = "#9ca3af";
+    context.fillText(firstTime, padding.left, height - 12);
+    const lastLabelWidth = context.measureText(lastTime).width;
+    context.fillText(lastTime, width - padding.right - lastLabelWidth, height - 12);
+}
+
+function renderMotionEvents(events) {
+    const tableBody = document.getElementById("motion-events");
+    tableBody.replaceChildren();
+
+    if (events.length === 0) {
+        const row = tableBody.insertRow();
+        const cell = row.insertCell();
+        cell.colSpan = 2;
+        cell.textContent = "No motion events recorded yet.";
+        return;
+    }
+
+    events.forEach(event => {
+        const row = tableBody.insertRow();
+        row.insertCell().textContent = new Date(
+            event.detected_at
+        ).toLocaleString();
+        row.insertCell().textContent = event.region_count;
+    });
+}
+
+async function updateHistory() {
+    const minutes = Number(
+        document.getElementById("history-window").value
+    );
+    const [history, summary, motion] = await Promise.all([
+        fetchJson(`/api/history?minutes=${minutes}`),
+        fetchJson(`/api/summary?minutes=${minutes}`),
+        fetchJson("/api/motion-events?limit=10")
+    ]);
+
+    document.getElementById("sample-count").textContent =
+        summary.sample_count;
+    document.getElementById("average-temperature").textContent =
+        displayNumber(summary.average_temperature);
+    document.getElementById("maximum-temperature").textContent =
+        displayNumber(summary.maximum_temperature);
+    document.getElementById("average-cpu").textContent =
+        displayNumber(summary.average_cpu_usage);
+
+    drawTemperatureChart(history.metrics);
+    renderMotionEvents(motion.events);
+}
+
+async function safelyUpdate(updateFunction) {
+    try {
+        await updateFunction();
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+document.getElementById("history-window").addEventListener(
+    "change",
+    () => safelyUpdate(updateHistory)
+);
+
+safelyUpdate(updateMetrics);
+safelyUpdate(updateHistory);
+
+setInterval(() => safelyUpdate(updateMetrics), 1000);
+setInterval(() => safelyUpdate(updateHistory), 30000);
 
 </script>
 

@@ -76,10 +76,134 @@ header p {
     font-weight: bold;
 }
 
+.history-panel,
 .camera-panel {
     background-color: #1f2937;
     border-radius: 12px;
     padding: 20px;
+    margin-bottom: 25px;
+}
+
+.section-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.section-heading h2,
+.section-heading p {
+    margin-top: 0;
+}
+
+.section-heading p {
+    color: #9ca3af;
+    margin-bottom: 0;
+}
+
+.section-heading label {
+    color: #d1d5db;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    gap: 6px;
+}
+
+.section-heading select {
+    background: #111827;
+    border: 1px solid #4b5563;
+    border-radius: 6px;
+    color: #f3f4f6;
+    padding: 8px 10px;
+}
+
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.summary-card,
+.chart-card,
+.events-card {
+    background: #111827;
+    border: 1px solid #374151;
+    border-radius: 10px;
+}
+
+.summary-card {
+    padding: 15px;
+}
+
+.summary-card span {
+    color: #9ca3af;
+    display: block;
+    font-size: 13px;
+    margin-bottom: 7px;
+}
+
+.summary-card strong {
+    font-size: 22px;
+}
+
+.summary-card strong span {
+    color: inherit;
+    display: inline;
+    font-size: inherit;
+    margin: 0;
+}
+
+.chart-card,
+.events-card {
+    padding: 18px;
+}
+
+.chart-card {
+    margin-bottom: 18px;
+}
+
+.chart-card h3,
+.events-card h3 {
+    margin-top: 0;
+}
+
+#temperature-chart {
+    display: block;
+    height: auto;
+    max-width: 100%;
+    width: 100%;
+}
+
+.empty-message {
+    color: #9ca3af;
+    text-align: center;
+}
+
+.table-wrapper {
+    overflow-x: auto;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+th,
+td {
+    border-bottom: 1px solid #374151;
+    padding: 10px;
+    text-align: left;
+}
+
+th {
+    color: #9ca3af;
+    font-size: 13px;
+}
+
+.camera-panel {
+    margin-bottom: 0;
 }
 
 .camera-feed {
@@ -88,4 +212,27 @@ header p {
     display: block;
     margin: auto;
     border-radius: 10px;
+}
+
+@media (max-width: 850px) {
+    .metrics-grid,
+    .summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 520px) {
+    .dashboard {
+        padding: 18px 0;
+        width: 94%;
+    }
+
+    .metrics-grid,
+    .summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .section-heading {
+        flex-direction: column;
+    }
 }

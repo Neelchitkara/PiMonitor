@@ -3,9 +3,21 @@ from picamera2.encoders import JpegEncoder
 from picamera2.outputs import FileOutput
 
 import io
+import logging
 import threading
 
+from database import record_motion_event
 from motion import MotionDetector
+
+
+LOGGER = logging.getLogger(__name__)
+
+
+def save_motion_event(region_count):
+    try:
+        record_motion_event(region_count)
+    except Exception:
+        LOGGER.exception("Could not record motion event")
 
 class StreamingOutput(io.BufferedIOBase):
     def __init__(self):
@@ -30,7 +42,7 @@ camera.configure(
 )
 
 output = StreamingOutput()
-motion_detector = MotionDetector()
+motion_detector = MotionDetector(on_motion_started=save_motion_event)
 
 camera.start_recording(
     JpegEncoder(),
